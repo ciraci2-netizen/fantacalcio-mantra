@@ -5,12 +5,74 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { allSections, isLinkActive } from "./navConfig";
 
-const NAV = [
-  { href: "/dashboard", icon: "🏠", label: "Home" },
-  { href: "/lineup",    icon: "📋", label: "Formaz." },
-  { href: "/standings", icon: "🏆", label: "Classif." },
-  { href: "/calendar",  icon: "📅", label: "Calend." },
+type IconName = "home" | "lineup" | "standings" | "calendar" | "menu" | "close";
+
+const NAV: { href: string; icon: IconName; label: string }[] = [
+  { href: "/dashboard", icon: "home",      label: "Home" },
+  { href: "/lineup",    icon: "lineup",    label: "Formaz." },
+  { href: "/standings", icon: "standings", label: "Classif." },
+  { href: "/calendar",  icon: "calendar",  label: "Calend." },
 ];
+
+/** Icone a linea, tutte nello stesso stile (colore = colore del testo). */
+function NavIcon({ name, active }: { name: IconName; active: boolean }) {
+  const common = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: active ? 2.2 : 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (name) {
+    case "home":
+      return (
+        <svg {...common}>
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+        </svg>
+      );
+    case "lineup":
+      return (
+        <svg {...common}>
+          <rect x="5" y="4" width="14" height="17" rx="2" />
+          <path d="M9 4V3h6v1" />
+          <path d="M9 10h6M9 14h6M9 18h3" />
+        </svg>
+      );
+    case "standings":
+      return (
+        <svg {...common}>
+          <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+          <path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3" />
+          <path d="M12 13v4M8.5 21h7M10 17h4l.5 4h-5l.5-4Z" />
+        </svg>
+      );
+    case "calendar":
+      return (
+        <svg {...common}>
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+          <path d="M3.5 10h17M8 3v4M16 3v4" />
+          <path d="M8 14h2M14 14h2M8 17h2" />
+        </svg>
+      );
+    case "menu":
+      return (
+        <svg {...common}>
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      );
+    case "close":
+      return (
+        <svg {...common}>
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      );
+  }
+}
 
 export default function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const path = usePathname();
@@ -85,19 +147,19 @@ export default function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
                   text-[10px] font-medium transition-colors select-none
                   ${
                     active
-                      ? "text-green-700"
-                      : "text-gray-400 hover:text-gray-600"
+                      ? "text-green-700 font-semibold"
+                      : "text-gray-500 hover:text-gray-700"
                   }`}
               >
                 {active && (
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-green-600 rounded-b-full" />
                 )}
                 <span
-                  className={`text-xl leading-none transition-transform duration-200 ${
-                    active ? "scale-110" : "scale-100"
+                  className={`flex items-center justify-center w-10 h-7 rounded-full transition-colors ${
+                    active ? "bg-green-50" : ""
                   }`}
                 >
-                  {item.icon}
+                  <NavIcon name={item.icon} active={active} />
                 </span>
                 <span className="leading-tight">{item.label}</span>
               </Link>
@@ -114,13 +176,13 @@ export default function BottomNav({ isAdmin = false }: { isAdmin?: boolean }) {
                 aria-expanded={moreOpen}
                 className={`relative flex-1 flex flex-col items-center justify-center gap-0.5
                   text-[10px] font-medium transition-colors select-none
-                  ${active ? "text-green-700" : "text-gray-400 hover:text-gray-600"}`}
+                  ${active ? "text-green-700 font-semibold" : "text-gray-500 hover:text-gray-700"}`}
               >
                 {active && (
                   <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-green-600 rounded-b-full" />
                 )}
-                <span className={`text-xl leading-none transition-transform duration-200 ${active ? "scale-110" : "scale-100"}`}>
-                  {moreOpen ? "✕" : "☰"}
+                <span className={`flex items-center justify-center w-10 h-7 rounded-full transition-colors ${active ? "bg-green-50" : ""}`}>
+                  <NavIcon name={moreOpen ? "close" : "menu"} active={active} />
                 </span>
                 <span className="leading-tight">Altro</span>
               </button>
