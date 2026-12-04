@@ -1,4 +1,5 @@
 import { getDb } from "@/app/lib/db";
+import { getLineupPenalties } from "@/app/lib/lineupPenalties";
 
 export const dynamic = "force-dynamic";
 
@@ -32,19 +33,25 @@ async function getStandings() {
     args: [season.id],
   });
 
-  return {
-    season,
-    standings: res.rows.map((r, i) => ({
-      rank: i + 1,
+  // Penalita per formazioni non consegnate (-1 / -2 / -3)
+  const penalties = await getLineupPenalties(db, season.id as number);
+  const rows = res.rows
+    .map((r) => ({
       teamName: r.teamName as string,
       username: r.username as string,
-      points: r.points as number,
+      points: (r.points as number) - (penalties.get(r.id as number)?.points ?? 0),
+      penalty: penalties.get(r.id as number)?.points ?? 0,
       wins: r.wins as number,
       draws: r.draws as number,
       losses: r.losses as number,
       played: r.played as number,
       gf: r.gf as number,
-    })),
+    }))
+    .sort((a, b) => b.points - a.points || b.gf - a.gf);
+
+  return {
+    season,
+    standings: rows.map((r, i) => ({ rank: i + 1, ...r })),
   };
 }
 
@@ -113,7 +120,10 @@ export default async function PublicStandingsPage() {
                     <td className="px-3 py-3 text-center text-gray-700">{s.draws}</td>
                     <td className="px-3 py-3 text-center text-gray-700">{s.losses}</td>
                     <td className="px-3 py-3 text-center text-gray-500">{s.gf}</td>
-                    <td className="px-4 py-3 text-center font-bold text-green-700">{s.points}</td>
+                    <td className="px-4 py-3 text-center font-bold text-green-700">
+                      {s.points}
+                      {s.penalty > 0 && <span className="block text-[10px] font-semibold text-red-500">−{s.penalty} pen.</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
