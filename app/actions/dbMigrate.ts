@@ -2,6 +2,7 @@
 
 import { getDb } from "@/app/lib/db";
 import { getSession } from "@/app/lib/session";
+import { ensureLineupPenaltyColumn } from "@/app/lib/lineupPenalties";
 
 const DEFAULT_BONUS_MALUS = [
   { evento: "Gol segnato", portiere: "+10", difensore: "+6", centrocampista: "+5", attaccante: "+3", sortOrder: 1 },
@@ -166,6 +167,10 @@ export async function runMigrations() {
   try { await db.execute(`ALTER TABLE "Match" ADD COLUMN "awayForfeit" INTEGER NOT NULL DEFAULT 0`); } catch { /* già presente */ }
   try { await db.execute(`ALTER TABLE "CupMatch" ADD COLUMN "homeForfeit" INTEGER NOT NULL DEFAULT 0`); } catch { /* già presente */ }
   try { await db.execute(`ALTER TABLE "CupMatch" ADD COLUMN "awayForfeit" INTEGER NOT NULL DEFAULT 0`); } catch { /* già presente */ }
+
+  // Penalita in classifica per formazione non consegnata, decisa per
+  // giornata (vedi app/lib/lineupPenalties.ts)
+  await ensureLineupPenaltyColumn(db);
 
   // isParticipant: distingue "squadra reale in gara" da isAdmin (permesso).
   // Permette a un account di essere ALLO STESSO TEMPO admin e presidente di
