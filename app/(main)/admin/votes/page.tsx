@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/app/lib/db";
 import VotesAdminClient from "./VotesAdminClient";
 import MatchdayFlow, { type FlowOpenMatchday, type FlowReviewMatchday } from "./MatchdayFlow";
+import { ensureLineupPenaltyColumn, getLineupPenalties, isLineupPenaltyActive, penaltyForMatchday } from "@/app/lib/lineupPenalties";
 
 export default async function AdminVotesPage() {
   const session = await getSession();
@@ -140,8 +141,15 @@ export default async function AdminVotesPage() {
         autoRows = autoRes.rows.map((r) => ({ userId: r.userId as number, teamName: r.teamName as string }));
       } catch { /* colonna isAutomatic non ancora presente */ }
 
+      // Penalita in classifica per formazione non consegnata: stato della
+      // giornata e penalita che ogni squadra prende (se gia calcolata).
+      await ensureLineupPenaltyColumn(db);
+      const penaltyActive = (await isLineupPenaltyActive(db, mdId)) ?? true;
+      const penalties = await getLineupPenalties(db, season.id as number);
+
       reviewFlow = {
         id: mdId,
+        penaltyActive,
         number: lastLocked.number as number,
         votesImported: Boolean(lastLocked.votesImported),
         matchesTotal: matchesRes.rows.length,
@@ -154,6 +162,7 @@ export default async function AdminVotesPage() {
             teamName: a.teamName,
             matchId: match ? (match.id as number) : null,
             forfeit: f ? (isHome ? f.home : f.away) : false,
+            penalty: penaltyForMatchday(penalties, a.userId, mdId)?.penalty ?? null,
           };
         }),
       };
