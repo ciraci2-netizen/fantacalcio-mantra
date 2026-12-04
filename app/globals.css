@@ -27,22 +27,43 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* League banner: full-page fixed background */
+/* Bordi: in Tailwind v4 "border" senza colore usa il colore del testo
+   (nero). Qui torna un grigio chiaro, come in Tailwind v3, cosi le schede
+   hanno tutte lo stesso bordo leggero. */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--card-border);
+  }
+}
+
+/* League banner: sfondo fisso, sfocato e schiarito (scurito in tema scuro)
+   cosi resta riconoscibile ma non disturba testi e schede. */
 html {
-  background-image: url('/league-banner.png');
-  background-size: cover;
-  background-position: center top;
-  background-attachment: fixed;
+  background-color: var(--background);
 }
 
 body {
-  background: rgba(249, 250, 251, 0.62);
+  background: transparent;
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
 
-.dark body, body.dark {
-  background: rgba(17, 24, 39, 0.75);
+body::before {
+  content: "";
+  position: fixed;
+  inset: -24px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(243, 244, 246, 0.86), rgba(243, 244, 246, 0.92)),
+    url('/league-banner.png') center top / cover no-repeat;
+  filter: blur(6px);
+}
+
+.dark body::before {
+  background:
+    linear-gradient(rgba(17, 24, 39, 0.88), rgba(17, 24, 39, 0.94)),
+    url('/league-banner.png') center top / cover no-repeat;
 }
 
 /* ── Dark-mode structural overrides ─────────────────────── */
@@ -120,4 +141,9 @@ body {
 .dark nav.fixed.bottom-0 {
   background-color: #1f2937;
   border-color: #374151;
+}
+
+/* Dark mode: evidenziazione della voce attiva nella barra in basso */
+.dark nav.fixed.bottom-0 .bg-green-50 {
+  background-color: rgba(22, 163, 74, 0.18);
 }
