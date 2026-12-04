@@ -133,7 +133,7 @@ function Podium({ standings, myUserId }: { standings: StandingRow[]; myUserId: n
   const positions = [2, 1, 3];
 
   return (
-    <div className="bg-slate-900/35 backdrop-blur-sm border border-white/10 rounded-2xl p-6 shadow-xl">
+    <div className="bg-white border rounded-2xl p-5 sm:p-6 shadow-sm">
       <div className="flex items-end justify-center gap-3">
         {podiumOrder.map((s, vi) => {
           if (!s) return null;
@@ -147,10 +147,10 @@ function Podium({ standings, myUserId }: { standings: StandingRow[]; myUserId: n
                 {s.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={s.logoUrl} alt={s.teamName}
-                    className={`w-14 h-14 rounded-full object-cover border-4 ${isMe ? "border-yellow-400" : "border-white/20"} shadow-lg`}
+                    className={`w-14 h-14 rounded-full object-cover border-4 ${isMe ? "border-yellow-400" : "border-gray-100"} bg-white shadow-md`}
                     loading="lazy" decoding="async" />
                 ) : (
-                  <div className={`w-14 h-14 rounded-full ${bg} flex items-center justify-center font-bold text-white text-lg border-4 ${isMe ? "border-yellow-400" : "border-white/20"} shadow-lg`}>
+                  <div className={`w-14 h-14 rounded-full ${bg} flex items-center justify-center font-bold text-white text-lg border-4 ${isMe ? "border-yellow-400" : "border-gray-100"} shadow-md`}>
                     {initials}
                   </div>
                 )}
@@ -158,8 +158,8 @@ function Podium({ standings, myUserId }: { standings: StandingRow[]; myUserId: n
               </div>
               {/* Name */}
               <div className="text-center">
-                <p className="text-white font-semibold text-xs leading-tight truncate max-w-[100px]">{s.teamName}</p>
-                <p className="text-slate-400 text-xs">{s.points} pt</p>
+                <p className={`font-semibold text-sm leading-tight line-clamp-2 break-words max-w-[110px] ${isMe ? "text-green-700" : "text-gray-800"}`}>{s.teamName}</p>
+                <p className="text-gray-500 text-xs font-medium mt-0.5">{s.points} pt</p>
               </div>
               {/* Bar */}
               <div className={`w-full ${heights[vi]} rounded-t-xl flex items-center justify-center text-white font-bold text-xl
