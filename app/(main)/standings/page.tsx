@@ -5,6 +5,7 @@ import { getSession } from "@/app/lib/session";
 import TeamLogo from "@/app/components/TeamLogo";
 import StandingsSortClient from "./StandingsSortClient";
 import { teamColor, teamInitials } from "@/app/lib/teamColor";
+import { getLineupPenalties } from "@/app/lib/lineupPenalties";
 
 export const metadata: Metadata = { title: "Classifica" };
 
@@ -14,6 +15,10 @@ type StandingRow = {
   username: string;
   logoUrl: string | null;
   points: number;
+  /** Punti tolti per formazioni non consegnate (gia sottratti da points) */
+  penalty: number;
+  /** Numero di mancate consegne penalizzate */
+  penaltyCount: number;
   wins: number;
   draws: number;
   losses: number;
@@ -93,12 +98,17 @@ async function getStandings(seasonId: number): Promise<StandingRow[]> {
     }
   } catch { /* matches might not exist */ }
 
-  return res.rows.map((r) => ({
+  // Penalita per formazioni non consegnate (-1 / -2 / -3)
+  const penalties = await getLineupPenalties(db, seasonId);
+
+  const rows = res.rows.map((r) => ({
     userId: r.id as number,
     teamName: r.teamName as string,
     username: r.username as string,
     logoUrl: logoMap[r.id as number] ?? null,
-    points: r.points as number,
+    points: (r.points as number) - (penalties.get(r.id as number)?.points ?? 0),
+    penalty: penalties.get(r.id as number)?.points ?? 0,
+    penaltyCount: penalties.get(r.id as number)?.count ?? 0,
     wins: r.wins as number,
     draws: r.draws as number,
     losses: r.losses as number,
@@ -109,6 +119,9 @@ async function getStandings(seasonId: number): Promise<StandingRow[]> {
     totalFantapoints: r.totalFantapoints as number,
     form: formMap[r.id as number] ?? [],
   }));
+
+  // Stesso ordine della query (punti, poi G+), ma con i punti gia penalizzati
+  return rows.sort((a, b) => b.points - a.points || b.gf - a.gf);
 }
 
 /* ── Podium component ────────────────────────────────────────────────────── */
