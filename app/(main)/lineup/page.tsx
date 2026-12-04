@@ -242,12 +242,6 @@ export default async function LineupPage() {
             </div>
           ))}
 
-          {cupMatches.length === 0 && (
-            <div className="flex items-center gap-3 text-sm text-gray-400">
-              <span className="text-base">🏅</span>
-              <span>Nessuna coppa in corso</span>
-            </div>
-          )}
         </div>
       </div>
 
