@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getSession } from "@/app/lib/session";
 import { getDb } from "@/app/lib/db";
+import { getLineupPenalties } from "@/app/lib/lineupPenalties";
 import Link from "next/link";
 import PushSubscribeButton from "@/app/components/PushSubscribeButton";
 import DeadlineChip from "@/app/components/DeadlineChip";
@@ -865,13 +866,17 @@ async function getStandings(seasonId?: number) {
           ORDER BY points DESC, gf DESC`,
     args: [seasonId],
   });
-  return res.rows.map((r) => ({
-    userId: r.id as number,
-    teamName: r.teamName as string,
-    points: r.points as number,
-    wins: r.wins as number,
-    draws: r.draws as number,
-    losses: r.losses as number,
-    gf: r.gf as number,
-  }));
+  // Penalita per formazioni non consegnate (-1 / -2 / -3)
+  const penalties = await getLineupPenalties(db, seasonId);
+  return res.rows
+    .map((r) => ({
+      userId: r.id as number,
+      teamName: r.teamName as string,
+      points: (r.points as number) - (penalties.get(r.id as number)?.points ?? 0),
+      wins: r.wins as number,
+      draws: r.draws as number,
+      losses: r.losses as number,
+      gf: r.gf as number,
+    }))
+    .sort((a, b) => b.points - a.points || b.gf - a.gf);
 }
