@@ -5,6 +5,7 @@ import { getLineupPenalties } from "@/app/lib/lineupPenalties";
 import Link from "next/link";
 import PushSubscribeButton from "@/app/components/PushSubscribeButton";
 import DeadlineChip from "@/app/components/DeadlineChip";
+import TeamLogo from "@/app/components/TeamLogo";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -72,15 +73,13 @@ export default async function DashboardPage() {
     ? (lineupExistsRes.rows[0].c as number) > 0
     : false;
 
-  // Logo
-  let logoUrl: string | null = null;
+  // Stemmi di tutte le squadre (prossima partita, classifica, risultati)
+  const logoById = new Map<number, string | null>();
   try {
-    const lr = await db.execute({
-      sql: `SELECT logoUrl FROM "User" WHERE id = ?`,
-      args: [session.userId],
-    });
-    logoUrl = (lr.rows[0]?.logoUrl as string | null) ?? null;
+    const lr = await db.execute(`SELECT id, logoUrl FROM "User"`);
+    for (const r of lr.rows) logoById.set(r.id as number, (r.logoUrl as string | null) ?? null);
   } catch { /* not migrated */ }
+  const logoUrl: string | null = logoById.get(session.userId) ?? null;
 
   // ── NEW: Score trend (last 8 matchdays) ────────────────────────────────
   const scoreTrendRes = await db.execute({
@@ -326,9 +325,15 @@ export default async function DashboardPage() {
               className="block px-5 py-5 hover:bg-gray-50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <div className="flex-1 text-right min-w-0">
+                <div className="flex-1 min-w-0 flex flex-col items-end text-right">
+                  <TeamLogo
+                    logoUrl={logoById.get(nextMatch.homeUserId as number)}
+                    teamName={nextMatch.homeTeamName as string}
+                    size="lg"
+                    className="mb-1.5 shadow-sm"
+                  />
                   <p
-                    className={`font-bold text-base truncate ${
+                    className={`font-bold text-sm sm:text-base leading-tight line-clamp-2 ${
                       (nextMatch.homeUserId as number) === session.userId
                         ? "text-green-700"
                         : "text-gray-800"
@@ -340,7 +345,7 @@ export default async function DashboardPage() {
                     {nextMatch.homeUsername as string}
                   </p>
                 </div>
-                <div className="shrink-0 text-center w-28">
+                <div className="shrink-0 text-center w-24">
                   {nextMatch.homeScore !== null ? (
                     <div className="bg-slate-800 rounded-xl px-4 py-2 inline-flex flex-col items-center gap-0.5">
                       <div className="flex items-center gap-1.5">
@@ -379,14 +384,23 @@ export default async function DashboardPage() {
                       )}
                     </div>
                   ) : (
-                    <div className="bg-gray-100 rounded-xl px-4 py-2 inline-block">
-                      <span className="text-lg font-bold text-gray-300">VS</span>
+                    <div className="inline-flex flex-col items-center">
+                      <span className="text-xs font-bold tracking-widest text-green-700 bg-green-50 border border-green-100 rounded-full px-3 py-1">
+                        VS
+                      </span>
+                      <span className="text-[10px] text-gray-400 mt-1">G{season ? (season.currentMatchday as number) : "—"}</span>
                     </div>
                   )}
                 </div>
-                <div className="flex-1 text-left min-w-0">
+                <div className="flex-1 min-w-0 flex flex-col items-start text-left">
+                  <TeamLogo
+                    logoUrl={logoById.get(nextMatch.awayUserId as number)}
+                    teamName={nextMatch.awayTeamName as string}
+                    size="lg"
+                    className="mb-1.5 shadow-sm"
+                  />
                   <p
-                    className={`font-bold text-base truncate ${
+                    className={`font-bold text-sm sm:text-base leading-tight line-clamp-2 ${
                       (nextMatch.awayUserId as number) === session.userId
                         ? "text-green-700"
                         : "text-gray-800"
@@ -494,6 +508,7 @@ export default async function DashboardPage() {
                   >
                     {i + 1}
                   </span>
+                  <TeamLogo logoUrl={logoById.get(s.userId)} teamName={s.teamName} size="sm" />
                   <span
                     className={`flex-1 font-medium text-sm truncate ${
                       s.userId === session.userId ? "text-green-700" : "text-gray-800"
@@ -515,7 +530,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* ── NEW WIDGETS GRID ─────────────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className={`grid grid-cols-1 gap-5 ${bachecaMessages.length > 0 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
 
         {/* Score trend sparkline */}
         {scoreTrend.length >= 2 && (
@@ -523,20 +538,8 @@ export default async function DashboardPage() {
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">
               Il tuo andamento
             </p>
-            <p className="font-semibold text-gray-800 mb-3">Punti per giornata</p>
-            <ScoreSparkline data={scoreTrend} />
-            <div className="flex justify-between mt-2 text-xs text-gray-400">
-              <span>G{scoreTrend[0]?.matchday}</span>
-              <span>
-                Media{" "}
-                <strong className="text-gray-600">
-                  {(
-                    scoreTrend.reduce((s, d) => s + d.score, 0) / scoreTrend.length
-                  ).toFixed(1)}
-                </strong>
-              </span>
-              <span>G{scoreTrend[scoreTrend.length - 1]?.matchday}</span>
-            </div>
+            <p className="font-semibold text-gray-800 mb-2">Punti per giornata</p>
+            <ScoreChart data={scoreTrend} />
           </div>
         )}
 
@@ -574,7 +577,7 @@ export default async function DashboardPage() {
                       p.fantavoto >= 8
                         ? "text-green-600"
                         : p.fantavoto >= 6
-                        ? "text-blue-600"
+                        ? "text-gray-800"
                         : "text-red-500"
                     }`}
                   >
@@ -586,32 +589,20 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {/* Bacheca preview */}
-        <div className="bg-white rounded-2xl shadow-sm border p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">
-                Messaggi
-              </p>
-              <p className="font-semibold text-gray-800">Bacheca di lega</p>
-            </div>
-            <Link href="/bacheca" className="text-xs font-semibold text-green-700 hover:underline">
-              Vedi tutto →
-            </Link>
-          </div>
-
-          {bachecaMessages.length === 0 ? (
-            <div className="text-center py-4">
-              <p className="text-2xl mb-1">💬</p>
-              <p className="text-gray-400 text-xs">Nessun messaggio ancora</p>
-              <Link
-                href="/bacheca"
-                className="inline-block mt-2 text-xs text-green-600 hover:underline"
-              >
-                Scrivi il primo →
+        {/* Bacheca preview (quando e' vuota diventa una riga sola, sotto) */}
+        {bachecaMessages.length > 0 && (
+          <div className="bg-white rounded-2xl shadow-sm border p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">
+                  Messaggi
+                </p>
+                <p className="font-semibold text-gray-800">Bacheca di lega</p>
+              </div>
+              <Link href="/bacheca" className="text-xs font-semibold text-green-700 hover:underline">
+                Vedi tutto →
               </Link>
             </div>
-          ) : (
             <div className="space-y-2.5">
               {bachecaMessages.map((m, i) => (
                 <div key={i} className="flex gap-2">
@@ -635,9 +626,22 @@ export default async function DashboardPage() {
                 + rispondi nella bacheca
               </Link>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
+
+      {bachecaMessages.length === 0 && (
+        <Link
+          href="/bacheca"
+          className="bg-white rounded-2xl shadow-sm border px-5 py-3 flex items-center gap-3 hover:bg-gray-50 transition-colors"
+        >
+          <span className="text-lg leading-none">💬</span>
+          <span className="flex-1 text-sm text-gray-600">
+            <strong className="text-gray-800 font-semibold">Bacheca di lega</strong> · nessun messaggio
+          </span>
+          <span className="text-xs font-semibold text-green-700 shrink-0">Scrivi il primo →</span>
+        </Link>
+      )}
 
       {/* ── RECENT RESULTS ────────────────────────────────────── */}
       {recentMatchdays.length > 0 && (
@@ -674,27 +678,29 @@ export default async function DashboardPage() {
                       <Link
                         key={m.id as number}
                         href={`/calendar/${m.id as number}`}
-                        className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs transition-colors border ${
+                        className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] transition-colors border ${
                           isMyMatch
-                            ? "border-green-200 bg-green-50/50 hover:bg-green-100/50"
+                            ? "border-green-200 bg-green-50/60 hover:bg-green-100/60"
                             : "border-gray-100 hover:bg-gray-50"
                         }`}
                       >
                         <span
-                          className={`flex-1 text-right truncate font-semibold ${
-                            homeWins ? "text-gray-800" : "text-gray-400"
+                          className={`flex-1 text-right truncate text-gray-800 ${
+                            homeWins ? "font-bold" : "font-medium"
                           }`}
                         >
                           {m.homeTeam as string}
                         </span>
-                        <span className="shrink-0 font-bold text-gray-600 tabular-nums bg-gray-100 px-2 py-0.5 rounded-md text-center">
+                        <TeamLogo logoUrl={logoById.get(m.homeUserId as number)} teamName={m.homeTeam as string} size="xs" />
+                        <span className="shrink-0 min-w-[3.25rem] font-bold text-sm text-white tabular-nums bg-slate-800 px-2 py-1 rounded-lg text-center">
                           {m.homeGoals !== null
                             ? `${m.homeGoals as number}–${m.awayGoals as number}`
                             : `${(m.homeScore as number).toFixed(1)}–${(m.awayScore as number).toFixed(1)}`}
                         </span>
+                        <TeamLogo logoUrl={logoById.get(m.awayUserId as number)} teamName={m.awayTeam as string} size="xs" />
                         <span
-                          className={`flex-1 truncate font-semibold ${
-                            awayWins ? "text-gray-800" : "text-gray-400"
+                          className={`flex-1 truncate text-gray-800 ${
+                            awayWins ? "font-bold" : "font-medium"
                           }`}
                         >
                           {m.awayTeam as string}
@@ -723,74 +729,78 @@ export default async function DashboardPage() {
   );
 }
 
-/* ── Sparkline SVG ───────────────────────────────────────────────────────── */
-function ScoreSparkline({ data }: { data: { matchday: number; score: number }[] }) {
+/* ── Grafico punti per giornata ──────────────────────────────────────────── */
+function ScoreChart({ data }: { data: { matchday: number; score: number }[] }) {
   if (data.length < 2) return null;
 
-  const W = 200;
-  const H = 48;
-  const PAD = 4;
+  const W = 320;
+  const H = 150;
+  const PAD_X = 20;
+  const TOP = 22; // spazio per i valori sopra i pallini
+  const BOTTOM = 22; // spazio per le etichette G1, G2...
+  const GREEN = "#16a34a";
 
   const scores = data.map((d) => d.score);
-  const minS = Math.min(...scores);
-  const maxS = Math.max(...scores);
+  const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const minS = Math.min(...scores, avg);
+  const maxS = Math.max(...scores, avg);
   const range = maxS - minS || 1;
 
-  const points = data
-    .map((d, i) => {
-      const x = PAD + (i / (data.length - 1)) * (W - PAD * 2);
-      const y = H - PAD - ((d.score - minS) / range) * (H - PAD * 2);
-      return `${x},${y}`;
-    })
-    .join(" ");
+  const x = (i: number) => PAD_X + (i / (data.length - 1)) * (W - PAD_X * 2);
+  const y = (v: number) => TOP + (1 - (v - minS) / range) * (H - TOP - BOTTOM);
 
-  const last = data[data.length - 1];
-  const lastX = PAD + ((W - PAD * 2));
-  const lastY = H - PAD - ((last.score - minS) / range) * (H - PAD * 2);
-
-  const trend = data.length >= 2 && data[data.length - 1].score >= data[data.length - 2].score;
+  const pts = data.map((d, i) => ({ ...d, cx: x(i), cy: y(d.score) }));
+  const line = pts.map((p) => `${p.cx},${p.cy}`).join(" ");
+  const area = `${pts[0].cx},${H - BOTTOM} ${line} ${pts[pts.length - 1].cx},${H - BOTTOM}`;
+  const avgY = y(avg);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" preserveAspectRatio="none">
-      {/* Area fill */}
+    <div>
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Punti per giornata">
       <defs>
-        <linearGradient id="spark-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={trend ? "#16a34a" : "#3b82f6"} stopOpacity="0.15" />
-          <stop offset="100%" stopColor={trend ? "#16a34a" : "#3b82f6"} stopOpacity="0" />
+        <linearGradient id="score-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={GREEN} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={GREEN} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon
-        points={`${PAD},${H} ${points} ${W - PAD},${H}`}
-        fill="url(#spark-grad)"
-      />
-      {/* Line */}
-      <polyline
-        points={points}
-        fill="none"
-        stroke={trend ? "#16a34a" : "#3b82f6"}
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      {/* Last point dot */}
-      <circle
-        cx={lastX}
-        cy={lastY}
-        r="3"
-        fill={trend ? "#16a34a" : "#3b82f6"}
-      />
-      {/* Last score label */}
-      <text
-        x={lastX - 2}
-        y={lastY - 6}
-        textAnchor="end"
-        fontSize="9"
-        fill={trend ? "#16a34a" : "#3b82f6"}
-        fontWeight="bold"
-      >
-        {last.score.toFixed(1)}
-      </text>
+
+      {/* Media */}
+      <line x1={PAD_X} x2={W - PAD_X} y1={avgY} y2={avgY} stroke="#9ca3af" strokeWidth="1" strokeDasharray="4 4" />
+
+      <polygon points={area} fill="url(#score-grad)" />
+      <polyline points={line} fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+
+      {pts.map((p, i) => {
+        const isLast = i === pts.length - 1;
+        const isFirst = i === 0;
+        // Primo e ultimo valore allineati verso l'interno, cosi non escono dal bordo
+        const anchor = isLast ? "end" : isFirst ? "start" : "middle";
+        const lx = isLast ? p.cx + 5 : isFirst ? p.cx - 5 : p.cx;
+        return (
+          <g key={p.matchday}>
+            <circle cx={p.cx} cy={p.cy} r={isLast ? 4.5 : 3.5} fill={isLast ? GREEN : "#fff"} stroke={GREEN} strokeWidth="2" />
+            <text
+              x={lx}
+              y={p.cy - 9}
+              textAnchor={anchor}
+              fontSize={isLast ? 11 : 9}
+              fontWeight={isLast ? 700 : 600}
+              fill={isLast ? GREEN : "#374151"}
+            >
+              {p.score.toFixed(1)}
+            </text>
+            <text x={p.cx} y={H - 6} textAnchor="middle" fontSize="9" fill="#9ca3af">
+              G{p.matchday}
+            </text>
+          </g>
+        );
+      })}
     </svg>
+    <div className="flex items-center justify-end gap-1.5 mt-1 text-xs text-gray-500">
+      <span className="inline-block w-5 border-t border-dashed border-gray-400" />
+      media <strong className="text-gray-700">{avg.toFixed(1)}</strong>
+    </div>
+    </div>
   );
 }
 
