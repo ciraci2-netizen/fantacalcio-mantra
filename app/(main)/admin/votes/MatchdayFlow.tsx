@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ReminderButton from "./ReminderButton";
+import { setLineupPenalty } from "@/app/actions/lineupPenalty";
 
 export type FlowOpenMatchday = {
   id: number;
@@ -15,8 +16,10 @@ export type FlowReviewMatchday = {
   votesImported: boolean;
   matchesTotal: number;
   matchesCalculated: number;
-  /** Squadre con formazione d'ufficio (non consegnata) e stato del tavolino */
-  notSubmitted: { teamName: string; matchId: number | null; forfeit: boolean }[];
+  /** Penalita in classifica (-1/-2/-3) attiva per questa giornata */
+  penaltyActive: boolean;
+  /** Squadre con formazione d'ufficio (non consegnata), stato del tavolino e penalita presa (null se non ancora calcolata o non applicata) */
+  notSubmitted: { teamName: string; matchId: number | null; forfeit: boolean; penalty: number | null }[];
 };
 
 type StepState = "done" | "todo" | "warn";
@@ -109,7 +112,7 @@ export default function MatchdayFlow({
               detail={
                 open.submitted === open.total
                   ? "Hanno consegnato tutti."
-                  : "Chi non consegna riceve d'ufficio l'ultima formazione inviata."
+                  : "Chi non consegna riceve d'ufficio l'ultima formazione inviata e, dalla G12, perde punti in classifica (−1, −2, −3)."
               }
               href="#formazioni"
               hrefLabel="Dettaglio →"
@@ -137,18 +140,33 @@ export default function MatchdayFlow({
             <Step n={1} state="done" title="Giornata bloccata" detail="Le formazioni non sono più modificabili dai giocatori." />
             <Step
               n={2}
-              state={review.notSubmitted.length === 0 ? "done" : review.notSubmitted.every((t) => t.forfeit) ? "done" : "warn"}
+              state={review.notSubmitted.length === 0 ? "done" : "warn"}
               title={
                 review.notSubmitted.length === 0
                   ? "Formazioni: consegnate da tutti"
-                  : `Non consegnate: ${review.notSubmitted.length} — decidi il tavolino`
+                  : `Non consegnate: ${review.notSubmitted.length} — penalità ${review.penaltyActive ? "attiva" : "non applicata"}`
               }
               detail={
                 review.notSubmitted.length === 0
-                  ? "Nessun tavolino da valutare."
-                  : "Apri la partita e scegli se dare il 3-0 a tavolino (si può fare prima o dopo il calcolo)."
+                  ? "Nessuna penalità da applicare."
+                  : `${review.penaltyActive ? "Chi non ha consegnato perde punti in classifica: −1 la prima volta, −2 la seconda, −3 dalla terza (si vede dopo il calcolo)." : "In questa giornata nessuno perde punti in classifica per la mancata consegna."} Il 3-0 a tavolino resta un'opzione in più, dalla pagina della partita.`
               }
             >
+              {review.notSubmitted.length > 0 && (
+                <form action={setLineupPenalty} className="mb-1.5">
+                  <input type="hidden" name="matchdayId" value={review.id} />
+                  <input type="hidden" name="active" value={review.penaltyActive ? "0" : "1"} />
+                  <button
+                    type="submit"
+                    className={`text-xs px-2.5 py-1 rounded font-medium text-white ${
+                      review.penaltyActive ? "bg-gray-500 hover:bg-gray-600" : "bg-red-600 hover:bg-red-700"
+                    }`}
+                  >
+                    {review.penaltyActive ? "Non applicare la penalità in G" : "Applica la penalità in G"}
+                    {review.number}
+                  </button>
+                </form>
+              )}
               {review.notSubmitted.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {review.notSubmitted.map((t) =>
@@ -163,7 +181,8 @@ export default function MatchdayFlow({
                         }`}
                       >
                         {t.forfeit ? "⚖️" : "⚠️"} {t.teamName}
-                        {t.forfeit ? " · tavolino" : " · decidi →"}
+                        {t.penalty ? ` · −${t.penalty}` : ""}
+                        {t.forfeit ? " · tavolino" : " →"}
                       </Link>
                     ) : (
                       <span key={t.teamName} className="text-xs px-2 py-1 rounded-full border border-gray-200 text-gray-500">
