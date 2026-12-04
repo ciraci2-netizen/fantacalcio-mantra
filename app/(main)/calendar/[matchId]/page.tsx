@@ -7,6 +7,8 @@ import Confetti from "@/app/components/Confetti";
 import { roleBadgeClass } from "@/app/lib/roles";
 import { computeAutoSubstitutions, fantavotoBreakdown, type BonusItem } from "@/app/lib/scoring";
 import { setMatchForfeit } from "@/app/actions/forfeit";
+import { setLineupPenalty } from "@/app/actions/lineupPenalty";
+import { getLineupPenalties, penaltyForMatchday, isLineupPenaltyActive } from "@/app/lib/lineupPenalties";
 
 const HARD_MAX_SUBSTITUTIONS = 5;
 
@@ -258,6 +260,16 @@ export default async function MatchDetailPage({
   const awayDefenseConsidered = pickDefenseConsidered(awaySlots);
 
   const played = match.homeScore !== null;
+
+  // Penalita in classifica per formazione non consegnata (-1 / -2 / -3)
+  const penaltyActive = homeNotSubmitted || awayNotSubmitted ? await isLineupPenaltyActive(db, matchdayId) : null;
+  let homePenalty: { nth: number; penalty: number } | null = null;
+  let awayPenalty: { nth: number; penalty: number } | null = null;
+  if (played && penaltyActive && match.seasonId) {
+    const penalties = await getLineupPenalties(db, match.seasonId as number);
+    homePenalty = penaltyForMatchday(penalties, homeUserId, matchdayId);
+    awayPenalty = penaltyForMatchday(penalties, awayUserId, matchdayId);
+  }
   const homeWon = (match.homePoints as number) === 3;
   const awayWon = (match.awayPoints as number) === 3;
 
@@ -372,6 +384,43 @@ export default async function MatchDetailPage({
             {played
               ? "Partita gia calcolata: salvando, la giornata viene ricalcolata subito."
               : "Verra applicato quando calcoli la giornata."}
+          </span>
+        </form>
+      )}
+
+      {/* Penalita in classifica per formazione non consegnata */}
+      {(homePenalty || awayPenalty) && (
+        <div className="bg-red-50 border border-red-200 text-red-900 rounded-xl px-4 py-3 text-sm space-y-0.5">
+          {[
+            { p: homePenalty, team: match.homeTeamName as string },
+            { p: awayPenalty, team: match.awayTeamName as string },
+          ].map(({ p, team }) =>
+            p ? (
+              <p key={team}>
+                📉 <strong>{team}</strong>: −{p.penalty} in classifica ({p.nth}ª formazione non consegnata).
+              </p>
+            ) : null
+          )}
+        </div>
+      )}
+
+      {session.isAdmin && (homeNotSubmitted || awayNotSubmitted) && (
+        <form action={setLineupPenalty} className="bg-white rounded-xl shadow-sm border px-4 py-3 flex flex-wrap items-center gap-2 text-sm">
+          <input type="hidden" name="matchdayId" value={matchdayId} />
+          <input type="hidden" name="active" value={penaltyActive ? "0" : "1"} />
+          <span className="font-semibold text-gray-700">📉 Admin - penalità G{match.matchdayNumber as number}:</span>
+          <span className={penaltyActive ? "text-red-700 font-medium" : "text-gray-500"}>
+            {penaltyActive ? "attiva" : "non applicata"}
+          </span>
+          <button
+            type="submit"
+            className={`px-3 py-1 rounded text-white ${penaltyActive ? "bg-gray-500 hover:bg-gray-600" : "bg-red-600 hover:bg-red-700"}`}
+          >
+            {penaltyActive ? "Non applicare in questa giornata" : "Applica in questa giornata"}
+          </button>
+          <span className="text-xs text-gray-400 w-full">
+            Automatica dalla G12; qui puoi cambiarla solo per questa giornata. Vale per tutte le squadre che non hanno consegnato: −1 la prima volta, −2 la seconda, −3 dalla terza.
+            La classifica si aggiorna subito, senza ricalcolare.
           </span>
         </form>
       )}
