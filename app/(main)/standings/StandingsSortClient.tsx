@@ -9,6 +9,8 @@ type StandingRow = {
   username: string;
   logoUrl: string | null;
   points: number;
+  penalty: number;
+  penaltyCount: number;
   wins: number;
   draws: number;
   losses: number;
@@ -113,7 +115,14 @@ export default function StandingsSortClient({
                 <div className="flex items-center justify-center">{s.gf}</div>
                 <div className="flex items-center justify-center">{s.ga}</div>
                 <div className="flex items-center justify-center">{s.gd > 0 ? `+${s.gd}` : s.gd}</div>
-                <div className="flex items-center justify-center font-bold text-green-700 text-base">{s.points}</div>
+                <div className="flex flex-col items-center justify-center leading-none">
+                  <span className="font-bold text-green-700 text-base">{s.points}</span>
+                  {s.penalty > 0 && (
+                    <span className="text-[10px] font-semibold text-red-500 mt-0.5" title={`Penalità per ${s.penaltyCount} formazion${s.penaltyCount === 1 ? "e" : "i"} non consegnat${s.penaltyCount === 1 ? "a" : "e"}`}>
+                      −{s.penalty} pen.
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center justify-center text-gray-500 text-xs font-medium">{s.totalFantapoints}</div>
               </div>
               <div className="sm:hidden ml-auto flex items-center gap-2">
@@ -128,7 +137,10 @@ export default function StandingsSortClient({
                     <span key={idx} className={`w-4 h-4 rounded text-[9px] flex items-center justify-center ${FORM_STYLES[r]}`}>{r}</span>
                   ))}
                 </div>
-                <span className="font-bold text-green-700 text-lg">{s.points}</span>
+                <div className="flex flex-col items-end leading-none">
+                  <span className="font-bold text-green-700 text-lg">{s.points}</span>
+                  {s.penalty > 0 && <span className="text-[10px] font-semibold text-red-500">−{s.penalty} pen.</span>}
+                </div>
               </div>
             </div>
           );
@@ -137,6 +149,9 @@ export default function StandingsSortClient({
 
       <div className="px-4 py-2 border-t bg-gray-50 text-xs text-gray-400 flex flex-wrap gap-x-4 gap-y-1">
         <span>g=giocate - v=vinte - n=nulle - p=perse - dr=differenza - <strong className="text-gray-500">pt=punti lega</strong> - tot fp=fantapunti totali</span>
+        {standings.some((s) => s.penalty > 0) && (
+          <span className="text-red-500">pen. = punti tolti per formazioni non consegnate (−1 la prima, −2 la seconda, −3 dalla terza)</span>
+        )}
         <span className="text-gray-400">Clicca V, G+, DR, PT per ordinare</span>
       </div>
     </div>
